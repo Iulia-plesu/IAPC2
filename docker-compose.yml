@@ -1,4 +1,4 @@
-# RAG platform: Spring Boot + Spring AI microservices (one container per story)
+# RAG + MCP platform: Spring Boot + Spring AI microservices (one container per story)
 # Infrastructure: Eureka (discovery), Spring Cloud Gateway (entry), PostgreSQL + pgvector
 #
 # Usage:
@@ -8,7 +8,7 @@
 #
 # Expected repo layout (Maven multi-module, module names = folder names):
 #   eureka-server/  api-gateway/  ingest-static/  ingest-dynamic/
-#   retrieval-pre/  retrieval-post/  pom.xml  Dockerfile
+#   retrieval-pre/  retrieval-post/  mcp-kb-server/  pom.xml  Dockerfile
 
 name: rag-platform
 
@@ -221,6 +221,28 @@ services:
       pgvector:
         condition: service_healthy
       ingest-static:
+        condition: service_healthy
+
+  # ----- MCP epic: one container per story -----
+
+  # Story 1: MCP server for the knowledge base (search_knowledge). No database access of its own:
+  # it calls retrieval-post over REST. Endpoint through the gateway: /mcp-kb-server/mcp
+  mcp-kb-server:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: mcp-kb-server
+    image: rag/mcp-kb-server:latest
+    container_name: mcp-kb-server
+    environment:
+      <<: *base-env
+      APP_RETRIEVAL_BASE_URL: "http://retrieval-post:8080"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      retrieval-post:
         condition: service_healthy
 
 # ---------- Network and storage ----------

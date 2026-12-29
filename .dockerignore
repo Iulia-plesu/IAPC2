@@ -5,6 +5,7 @@
 .vscode/
 *.iml
 **/target/
+**/node_modules/
 **/*.log
 
 # Secrets and local runtime data

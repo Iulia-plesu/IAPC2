@@ -1,0 +1,51 @@
+{
+  "type": "object",
+  "properties": {
+    "query": {
+      "type": "string",
+      "description": "What to look for, as a natural-language question or phrase, for example 'How fast must a data breach be reported?'. 1 to 1000 characters, not blank.",
+      "minLength": 1,
+      "maxLength": 1000,
+      "pattern": "\\S"
+    },
+    "filter": {
+      "type": "object",
+      "description": "Optional. Only search chunks whose metadata equals every value given here (conditions are combined with AND). Leave it out to search the whole knowledge base.",
+      "properties": {
+        "doc_id": {
+          "type": "string",
+          "description": "Document id as returned in a citation: 'doc-' followed by 16 hex characters, for example 'doc-dc2087d85183ba30'.",
+          "pattern": "^doc-[0-9a-f]{16}$"
+        },
+        "source": {
+          "type": "string",
+          "description": "Exact file name of the document, for example 'sample-policy.pdf'.",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "version": {
+          "type": "integer",
+          "description": "Document version, starting at 1.",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "page": {
+          "type": "integer",
+          "description": "Page of the PDF, starting at 1.",
+          "minimum": 1,
+          "maximum": 1000000
+        }
+      },
+      "additionalProperties": false
+    },
+    "top_k": {
+      "type": "integer",
+      "description": "How many chunks to return at most, best match first. 1 to 20, default 5.",
+      "minimum": 1,
+      "maximum": 20,
+      "default": 5
+    }
+  },
+  "required": ["query"],
+  "additionalProperties": false
+}

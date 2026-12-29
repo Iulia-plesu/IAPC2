@@ -16,7 +16,7 @@
     <version>1.0.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>rag-platform</name>
-    <description>RAG microservices: Spring Boot, Spring AI, Eureka, Gateway, pgvector</description>
+    <description>RAG and MCP microservices: Spring Boot, Spring AI, Eureka, Gateway, pgvector</description>
 
     <modules>
         <module>eureka-server</module>
@@ -25,6 +25,7 @@
         <module>ingest-dynamic</module>
         <module>retrieval-pre</module>
         <module>retrieval-post</module>
+        <module>mcp-kb-server</module>
     </modules>
 
     <properties>
