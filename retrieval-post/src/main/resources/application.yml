@@ -9,6 +9,13 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/ragdb}
     username: ${DB_USER:rag}
     password: ${DB_PASSWORD:}
+    hikari:
+      # With a metadata filter, keep scanning the HNSW index until top_k rows match (pgvector 0.8+).
+      connection-init-sql: SET hnsw.iterative_scan = strict_order
+  jackson:
+    deserialization:
+      # A misspelled filter field must be an error, not a silently wider search.
+      fail-on-unknown-properties: true
   ai:
     ollama:
       base-url: ${OLLAMA_BASE_URL:http://localhost:11434}

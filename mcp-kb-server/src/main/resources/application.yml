@@ -1,0 +1,61 @@
+# MCP epic, Story 1: MCP server for the knowledge base.
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: mcp-kb-server
+  ai:
+    mcp:
+      server:
+        name: edupulse-knowledge-base
+        version: 1.0.0
+        type: SYNC
+        # Streamable HTTP. Endpoint: /mcp (through the gateway: /mcp-kb-server/mcp)
+        protocol: STREAMABLE
+        streamable-http:
+          mcp-endpoint: /mcp
+          # Pings open client streams, so the gateway's 30s response timeout never cuts an idle one.
+          keep-alive-interval: 15s
+        instructions: >-
+          Read-only access to the EduPulse compliance knowledge base. Use search_knowledge to find
+          passages in the ingested policy documents, and cite the returned citation label.
+        # Only the tool of Task 1 is exposed; resources arrive with Task 2.
+        capabilities:
+          tool: true
+          resource: false
+          prompt: false
+          completion: false
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when-authorized
+
+app:
+  retrieval:
+    # The RAG pipeline (retrieval-post), called over REST.
+    base-url: ${APP_RETRIEVAL_BASE_URL:http://localhost:8080/retrieval-post}
+    connect-timeout: ${APP_RETRIEVAL_CONNECT_TIMEOUT:2s}
+    # Generous because Ollama loads the model on the first query. Below the gateway's 30s.
+    read-timeout: ${APP_RETRIEVAL_READ_TIMEOUT:25s}
+
+logging:
+  level:
+    # Otherwise a client that left without closing its session causes a warning on every ping.
+    io.modelcontextprotocol.util.KeepAliveScheduler: error

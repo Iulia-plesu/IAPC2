@@ -1,0 +1,68 @@
+{
+  "type": "object",
+  "properties": {
+    "query": { "type": "string", "description": "The query that was searched." },
+    "top_k": { "type": "integer", "description": "The limit that was applied." },
+    "count": { "type": "integer", "description": "Number of chunks returned. 0 means nothing matched." },
+    "results": {
+      "type": "array",
+      "description": "Matching chunks, best match first.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "rank": { "type": "integer", "description": "Position in the results, starting at 1." },
+          "score": { "type": "number", "description": "Cosine similarity to the query, higher is closer." },
+          "text": { "type": "string", "description": "Text of the chunk." },
+          "citation": {
+            "type": "object",
+            "description": "Where the text comes from.",
+            "properties": {
+              "label": { "type": "string", "description": "Ready-to-print citation, for example 'sample-policy.pdf, p. 2'." },
+              "doc_id": { "type": "string", "description": "Document id, usable as filter.doc_id." },
+              "source": { "type": "string", "description": "File name, usable as filter.source." },
+              "version": { "type": "integer", "description": "Document version, usable as filter.version." },
+              "page": { "type": "integer", "description": "PDF page, usable as filter.page." },
+              "section": { "type": "string", "description": "Heading the chunk belongs to, empty if unknown." },
+              "chunk_index": { "type": "integer", "description": "Position of the chunk in the document, starting at 0." },
+              "chunk_id": { "type": "string", "description": "Unique id of the chunk." },
+              "checksum": { "type": "string", "description": "SHA-256 of the source file." }
+            },
+            "required": ["label", "doc_id", "source", "version", "page", "section", "chunk_index", "chunk_id", "checksum"]
+          }
+        },
+        "required": ["rank", "score", "text", "citation"]
+      }
+    },
+    "error": {
+      "type": "object",
+      "description": "Only present, and alone, when the call failed (isError is true).",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Stable error code.",
+          "enum": ["INVALID_ARGUMENT", "KNOWLEDGE_BASE_UNAVAILABLE", "KNOWLEDGE_BASE_TIMEOUT", "INTERNAL_ERROR"]
+        },
+        "message": { "type": "string", "description": "What went wrong, in words." },
+        "retryable": { "type": "boolean", "description": "True if the same call may work later." },
+        "details": {
+          "type": "array",
+          "description": "For INVALID_ARGUMENT: one entry per invalid field. Otherwise empty.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "field": { "type": "string", "description": "The argument, for example 'filter.page'." },
+              "rule": { "type": "string", "description": "The JSON Schema rule it breaks, for example 'maximum'." },
+              "message": { "type": "string", "description": "What is wrong with it." }
+            },
+            "required": ["field", "rule", "message"]
+          }
+        }
+      },
+      "required": ["code", "message", "retryable", "details"]
+    }
+  },
+  "oneOf": [
+    { "required": ["query", "top_k", "count", "results"] },
+    { "required": ["error"] }
+  ]
+}

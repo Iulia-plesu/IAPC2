@@ -12,7 +12,7 @@ spring:
         webflux:
           discovery:
             locator:
-              # /ingest-static/**, /ingest-dynamic/**, /retrieval-pre/**, /retrieval-post/**
+              # /ingest-static/**, /ingest-dynamic/**, /retrieval-pre/**, /retrieval-post/**, /mcp-kb-server/**
               enabled: true
               lower-case-service-id: true
           httpclient:

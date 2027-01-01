@@ -1,7 +1,10 @@
-# EduPulse AI RAG platform: Epic 1, Story 1: Static PDF ingestion, updates, deletes and manifest
+# EduPulse AI platform: RAG (Epic 1) and MCP (Epic 2)
 
 Maven multi-module project: Spring Boot 4.0.7, Spring Cloud 2025.1.2, Spring AI 2.0.0, Java 21, PostgreSQL + pgvector, Ollama (embeddings).
-Modules: `eureka-server`, `api-gateway`, `ingest-static` (this task), and placeholders `ingest-dynamic`, `retrieval-pre`, `retrieval-post` for the next stories.
+Modules: `eureka-server`, `api-gateway`, `ingest-static` (Epic 1, Story 1), `retrieval-post` (knowledge search with citations), `mcp-kb-server` (Epic 2, Story 1, Task 1), and placeholders `ingest-dynamic` and `retrieval-pre` for the next stories.
+
+* **Epic 1, Story 1**: static PDF ingestion, updates, deletes and manifest. Everything below, up to the Epic 2 section.
+* **Epic 2, Story 1, Task 1**: the MCP tool `search_knowledge`. See [Epic 2: MCP](#epic-2-mcp-story-1-task-1-the-search_knowledge-tool).
 
 ## What Task 1 does
 
@@ -197,6 +200,74 @@ Embeddings in this run came from a local stand-in for Ollama, because Ollama cou
 | The manifest records doc_id, checksum, version, timestamp, embedding model and chunk count | table `ingest_manifest`, `GET /ingest/manifest`; `manifestRecordsEveryFieldForEachDocument`, `manifestFollowsUpdatesFailuresAndDeletes` |
 | A reconciliation script shows zero drift between manifest and vector database | `scripts/reconcile.ps1`, `scripts/reconcile.sql`, `GET /ingest/manifest/reconcile`; `reconciliationShowsZeroDriftAndCatchesRealDrift` |
 | A full re-index with a different embedding model works on the sample set | `ReindexService`, `POST /ingest/reindex`, automatic at startup; `fullReindexWithADifferentEmbeddingModelWorksOnTheSampleSet`, `failedReindexLeavesTheOldIndexIntact` |
+
+## Epic 2: MCP, Story 1, Task 1: the `search_knowledge` tool
+
+`mcp-kb-server` is an MCP server (Spring AI 2.0.0, Streamable HTTP). Any MCP client can connect to it, discover the tool `search_knowledge`, and search the ingested PDFs.
+
+```
+MCP client  ->  api-gateway :8080  ->  mcp-kb-server /mcp  ->  retrieval-post /retrieval/search  ->  Ollama (query embedding) + pgvector
+                                       validates, formats      vector search, filter, citations
+```
+
+Endpoint: `http://localhost:8080/mcp-kb-server/mcp`
+
+### Input
+
+| Argument | Type | Rules |
+|---|---|---|
+| `query` | string, required | 1 to 1000 characters, not blank |
+| `filter` | object, optional | any of `doc_id` (`doc-` + 16 hex), `source` (file name), `version`, `page`; exact match, combined with AND; other fields are refused |
+| `top_k` | integer, optional | 1 to 20, default 5 |
+
+The schemas are plain files: `mcp-kb-server/src/main/resources/mcp/search_knowledge.input.schema.json` and `...output.schema.json`. The input file is both published to clients and used to validate calls, so they cannot differ.
+
+### Output
+
+`count` and `results`, best match first. Each result has `rank`, `score` (cosine similarity), `text`, and a `citation`: `label` (`sample-policy.pdf, p. 2`), `doc_id`, `source`, `version`, `page`, `section`, `chunk_index`, `chunk_id`, `checksum`. No match is `count: 0`, not an error.
+
+### Errors
+
+A failed call has `isError: true` and always the same shape, as structured content and as JSON text:
+
+```json
+{"error": {"code": "INVALID_ARGUMENT", "message": "Invalid arguments for search_knowledge. ...", "retryable": false,
+           "details": [{"field": "top_k", "rule": "maximum", "message": "must have a maximum value of 20"}]}}
+```
+
+| Code | When | `retryable` |
+|---|---|---|
+| `INVALID_ARGUMENT` | the arguments break the schema; `details` lists every bad field | false |
+| `KNOWLEDGE_BASE_UNAVAILABLE` | retrieval-post, the database or Ollama is down | true |
+| `KNOWLEDGE_BASE_TIMEOUT` | no answer within `APP_RETRIEVAL_READ_TIMEOUT` (25s) | true |
+| `INTERNAL_ERROR` | anything unexpected; details are in the server log only | false |
+
+### Design notes
+
+* **`retrieval-post` got its first endpoint**, `POST /retrieval/search`, because the tool must wrap the RAG pipeline and the retrieval modules were empty. It does vector search, metadata filter and citations. Query expansion (Epic 1, Story 3) and reranking (Story 4) are not built yet; they can be added behind the same endpoint without changing the tool.
+* The SDK's own argument check answers with plain text, so it is switched off and the tool validates with the same schema itself (`McpToolsConfiguration`, `ToolSchema`).
+* The output schema also describes the error shape, because the official TypeScript SDK (and so MCP Inspector) validates error answers against it.
+* With a filter, HNSW can return fewer than `top_k` rows. `hnsw.iterative_scan` (pgvector 0.8+) makes it keep looking.
+* Only HTTP for now. stdio, resources and CI belong to Tasks 2 to 4; authentication to Story 4.
+
+### Checks
+
+```powershell
+mvn -pl retrieval-post,mcp-kb-server -am test     # 37 tests; Docker must be running, or 4 are skipped
+cd scripts/mcp-inspector
+npm install
+npm run check                                     # official MCP Inspector against the running stack, 8 checks
+npm run ui
+```
+
+| Definition of done | Proof |
+|---|---|
+| JSON schema (query, filter, top_k) with clear descriptions and input validation | schema files; `theToolIsListedWithADescribedSchema`, `invalidInputReturnsAStructuredError` (13 cases) |
+| Returns chunks with citation metadata | `aValidCallReturnsChunksWithCitations`; on real pgvector: `theClosestChunkComesFirstWithItsFullCitation`, `everyFilterFieldRestrictsTheResults` |
+| Invalid input returns a structured error | `invalidInputReturnsAStructuredError`, `everyProblemIsReportedAtOnce` |
+| Passes MCP Inspector checks | `scripts/mcp-inspector/check.mjs`, Inspector 2.21.0, including `tools/list --strict` |
+
+Checked on 2026-12-29 with all services running and real PostgreSQL + pgvector 0.8.7, through the gateway. Embeddings came from a local stand-in for Ollama, and the Docker images were not built there, so run the stack once with Docker and real Ollama before the demo.
 
 ## Known limits
 
