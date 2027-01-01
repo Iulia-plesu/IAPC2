@@ -257,7 +257,7 @@ mvn -pl retrieval-post,mcp-kb-server -am test     # 37 tests; Docker must be run
 cd scripts/mcp-inspector
 npm install
 npm run check                                     # official MCP Inspector against the running stack, 8 checks
-npm run ui -- --server-url http://localhost:8080/mcp-kb-server/mcp --transport http
+npm run ui
 ```
 
 | Definition of done | Proof |

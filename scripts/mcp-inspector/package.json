@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "check": "node check.mjs",
-    "ui": "mcp-inspector"
+    "ui": "mcp-inspector --server-url http://localhost:8080/mcp-kb-server/mcp --transport http"
   },
   "engines": {
     "node": "^22.23.4 || ^24.22.1 || >=26.12.1"
